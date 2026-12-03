@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ page_title }} | КомпNext</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='/css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    <header class="site-header">
+        <div class="container header-inner">
+
+            <a href="/" class="logo">
+                Комп<span>Next</span>
+            </a>
+
+            <nav class="navigation">
+                <a href="/">Головна</a>
+                <a href="/catalog">Каталог</a>
+                <a href="/about">Про нас</a>
+            </nav>
+
+            <a href="/cart" class="cart-link">
+                Кошик
+            </a>
+
+        </div>
+    </header>
+
+
+    <main class="container">
+
+        {% block content %}
+        {% endblock %}
+
+    </main>
+
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>© 2026 КомпNext. Усі права захищені.</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>

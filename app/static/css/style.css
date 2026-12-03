@@ -1,0 +1,283 @@
+:root {
+    --background: #0d1117;
+    --surface: #151c26;
+    --surface-light: #202a38;
+    --text: #f2f5f9;
+    --muted: #9ba8b8;
+    --accent: #36d6a5;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.container {
+    width: min(1120px, calc(100% - 40px));
+    margin: 0 auto;
+}
+
+
+/* HEADER */
+
+.site-header {
+    border-bottom: 1px solid #242c38;
+    background: #10151d;
+}
+
+.header-inner {
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.logo span {
+    color: var(--accent);
+}
+
+.navigation {
+    display: flex;
+    gap: 32px;
+}
+
+.navigation a,
+.cart-link {
+    color: var(--muted);
+    font-size: 14px;
+    transition: color 0.2s;
+}
+
+.navigation a:hover,
+.cart-link:hover {
+    color: var(--accent);
+}
+
+
+/* HERO */
+
+.hero {
+    min-height: 510px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 40px;
+}
+
+.hero-content {
+    padding: 60px 0;
+}
+
+.eyebrow {
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.hero h1 {
+    max-width: 600px;
+    font-size: clamp(38px, 5vw, 64px);
+    line-height: 1.08;
+    margin: 20px 0;
+}
+
+.hero-description {
+    max-width: 470px;
+    color: var(--muted);
+    line-height: 1.8;
+    margin-bottom: 32px;
+}
+
+
+/* BUTTON */
+
+.button {
+    display: inline-block;
+    padding: 15px 25px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #071710;
+    font-weight: 700;
+    transition: transform 0.2s, background 0.2s;
+}
+
+.button:hover {
+    background: #59e7bd;
+    transform: translateY(-3px);
+}
+
+
+/* HERO VISUAL */
+
+.hero-visual {
+    min-height: 360px;
+    border: 1px solid #293645;
+    border-radius: 20px;
+    background:
+        radial-gradient(
+            circle at 50% 45%,
+            #294a50 0%,
+            #17232e 45%,
+            #111721 100%
+        );
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.hardware-card {
+    width: 230px;
+    height: 275px;
+    border: 1px solid #597c7b;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #243c42, #101820);
+    box-shadow: 0 25px 70px #0009;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 25px;
+    transform: rotate(-7deg);
+}
+
+.hardware-label {
+    color: var(--accent);
+    letter-spacing: 3px;
+    font-size: 12px;
+}
+
+.hardware-chip {
+    width: 120px;
+    height: 120px;
+    border: 2px solid var(--accent);
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    font-size: 38px;
+    font-weight: 800;
+    box-shadow: 0 0 35px #36d6a533;
+}
+
+.hardware-card p {
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+
+/* BEST SELLERS */
+
+.best-sellers {
+    padding: 60px 0 90px;
+}
+
+.section-heading {
+    margin-bottom: 35px;
+}
+
+.section-heading h2 {
+    font-size: 36px;
+    margin: 12px 0;
+}
+
+.section-heading p:last-child,
+.placeholder-page p {
+    color: var(--muted);
+}
+
+.empty-state {
+    padding: 45px 25px;
+    border: 1px dashed #394858;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.empty-state p {
+    color: var(--muted);
+}
+
+
+/* PLACEHOLDER PAGES */
+
+.placeholder-page {
+    min-height: 65vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.placeholder-page h1 {
+    font-size: 42px;
+}
+
+
+/* FOOTER */
+
+.site-footer {
+    border-top: 1px solid #242c38;
+    padding: 25px 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+
+/* MOBILE */
+
+@media (max-width: 700px) {
+
+    .header-inner {
+        flex-wrap: wrap;
+        padding: 18px 0;
+    }
+
+    .navigation {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+        padding-top: 25px;
+    }
+
+    .hero-content {
+        padding: 30px 0 0;
+    }
+
+    .hero-visual {
+        min-height: 280px;
+    }
+
+    .best-sellers {
+        padding-top: 45px;
+    }
+
+    .section-heading h2 {
+        font-size: 29px;
+    }
+
+}
