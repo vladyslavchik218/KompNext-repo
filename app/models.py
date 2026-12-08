@@ -305,3 +305,100 @@ class BuildComponent(Base):
     product: Mapped["Product"] = relationship(
         back_populates="build_components"
     )
+
+# 5. ЗАМОВЛЕННЯ
+
+class Order(Base):
+
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    customer_name: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    phone: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False
+    )
+
+    email: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    city: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    total_price: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(30),
+        default="new",
+        server_default=text("'new'"),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order",
+        cascade="all, delete-orphan"
+    )
+
+# 6. ТОВАРИ ЗАМОВЛЕННЯ
+
+class OrderItem(Base):
+
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="RESTRICT"),
+        nullable=False
+    )
+
+    product_name: Mapped[str] = mapped_column(
+        String(200),
+        nullable=False
+    )
+
+    price: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False
+    )
+
+    quantity: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    order: Mapped["Order"] = relationship(
+        back_populates="items"
+    )
+
+    product: Mapped["Product"] = relationship()

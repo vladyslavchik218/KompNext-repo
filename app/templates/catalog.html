@@ -1,0 +1,76 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<section class="catalog-page">
+
+    <h1>Каталог комплектуючих</h1>
+    <p>Обирай комплектуючі для свого майбутнього ПК.</p>
+
+    <div class="products-grid">
+
+        {% for product in products %}
+
+        <article class="product-card">
+
+            {% if product.image_url and product.image_url != "string" %}
+                <img src="{{ product.image_url }}" alt="{{ product.name }}">
+            {% endif %}
+
+            <h2>{{ product.name }}</h2>
+
+            <p>{{ product.brand }}</p>
+
+            <p class="product-price">
+                {{ product.price }} грн
+            </p>
+
+            <button
+    class="button add-to-cart"
+    data-id="{{ product.id }}"
+    data-name="{{ product.name }}"
+    data-price="{{ product.price }}"
+>
+    До кошика
+</button>
+
+        </article>
+
+        {% else %}
+
+        <p>Поки що товарів немає.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+<script>
+document.querySelectorAll(".add-to-cart").forEach(button => {
+    button.addEventListener("click", () => {
+        const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+
+        const id = Number(button.dataset.id);
+        const existing = cart.find(item => item.id === id);
+
+        if (existing) {
+            existing.quantity += 1;
+        } else {
+            cart.push({
+                id: id,
+                name: button.dataset.name,
+                price: Number(button.dataset.price),
+                quantity: 1
+            });
+        }
+
+        localStorage.setItem("cart", JSON.stringify(cart));
+
+        button.textContent = "Додано ✓";
+    });
+});
+</script>
+
+{% endblock %}

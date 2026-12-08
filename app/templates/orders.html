@@ -1,0 +1,98 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<section class="container">
+    <h1>Усі замовлення</h1>
+    <p>Керування замовленнями KompNext</p>
+
+    <div id="orders-list">
+        Завантаження замовлень...
+    </div>
+</section>
+
+<script>
+async function loadOrders() {
+    const container = document.getElementById("orders-list");
+
+    try {
+        const response = await fetch("/api/orders");
+        const orders = await response.json();
+
+        if (!response.ok) {
+            throw new Error("Не вдалося завантажити замовлення");
+        }
+
+        if (orders.length === 0) {
+            container.innerHTML = "<p>Замовлень поки немає.</p>";
+            return;
+        }
+
+        container.innerHTML = orders.map(order => `
+            <div class="order-card">
+                <h3>Замовлення №${order.id}</h3>
+                <p><strong>Клієнт:</strong> ${order.customer_name}</p>
+                <p><strong>Телефон:</strong> ${order.phone}</p>
+                <p><strong>Email:</strong> ${order.email}</p>
+                <p><strong>Місто:</strong> ${order.city}</p>
+                <p><strong>Сума:</strong> ${order.total_price} грн</p>
+                <p>
+    <strong>Статус:</strong>
+
+    <select onchange="updateOrderStatus(${order.id}, this.value)">
+        <option value="new" ${order.status === "new" ? "selected" : ""}>
+            Нове
+        </option>
+
+        <option value="processing" ${order.status === "processing" ? "selected" : ""}>
+            В обробці
+        </option>
+
+        <option value="completed" ${order.status === "completed" ? "selected" : ""}>
+            Виконано
+        </option>
+
+        <option value="cancelled" ${order.status === "cancelled" ? "selected" : ""}>
+            Скасовано
+        </option>
+    </select>
+</p>
+            </div>
+        `).join("");
+
+    } catch (error) {
+        container.innerHTML = "<p>Помилка завантаження замовлень.</p>";
+        console.error(error);
+    }
+}
+
+loadOrders();
+
+
+async function updateOrderStatus(orderId, newStatus) {
+    try {
+        const response = await fetch(`/api/orders/${orderId}`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                status: newStatus
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Помилка оновлення статусу");
+        }
+
+        alert("Статус замовлення успішно змінено!");
+
+    } catch (error) {
+        alert("Не вдалося змінити статус замовлення");
+        console.error(error);
+        loadOrders();
+    }
+}
+</script>
+{% endblock %}

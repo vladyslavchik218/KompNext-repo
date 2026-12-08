@@ -1,0 +1,63 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<section class="catalog-page">
+
+    <h1>Мій кошик</h1>
+
+    <div id="cart-items"></div>
+
+    <h2 id="cart-total">Разом: 0 грн</h2>
+
+    <button class="button" onclick="clearCart()">
+        Очистити кошик
+    </button>
+    <a href="/checkout" class="button">
+    Оформити замовлення
+</a>
+
+</section>
+
+<script>
+function renderCart() {
+    const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+    const container = document.getElementById("cart-items");
+    const totalElement = document.getElementById("cart-total");
+
+    container.innerHTML = "";
+
+    if (cart.length === 0) {
+        container.innerHTML = "<p>Кошик порожній.</p>";
+        totalElement.textContent = "Разом: 0 грн";
+        return;
+    }
+
+    let total = 0;
+
+    cart.forEach(item => {
+        total += item.price * item.quantity;
+
+        container.innerHTML += `
+            <div class="product-card">
+                <h2>${item.name}</h2>
+                <p>Ціна: ${item.price} грн</p>
+                <p>Кількість: ${item.quantity}</p>
+                <p>Сума: ${item.price * item.quantity} грн</p>
+            </div>
+        `;
+    });
+
+    totalElement.textContent = `Разом: ${total.toFixed(2)} грн`;
+}
+
+function clearCart() {
+    localStorage.removeItem("cart");
+    renderCart();
+}
+
+renderCart();
+</script>
+
+{% endblock %}

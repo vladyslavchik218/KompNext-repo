@@ -1,44 +1,83 @@
+
+import os
+import secrets
+from decimal import Decimal
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi import HTTPException
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from fastapi import Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
-from app.models import Build
-from app.schemas import (
-    BuildCreate,
-    BuildResponse
+
+from app.database import engine, get_db
+from app.models import (
+    Build,
+    BuildComponent,
+    Category,
+    Product,
+    Order,
+    OrderItem,
 )
-from app.models import Category, Product, Build, BuildComponent
-
-from app.database import get_db
-from app.models import Category, Product 
-from app.schemas import CategoryCreate, CategoryResponse
-
-from app.database import SessionLocal, engine
-
 from app.schemas import (
+    BuildComponentCreate,
+    BuildComponentResponse,
+    BuildCreate,
+    BuildDetailResponse,
+    BuildResponse,
     CategoryCreate,
     CategoryResponse,
     ProductCreate,
     ProductResponse,
     ProductUpdate,
-    BuildCreate,
-    BuildResponse,
-    BuildComponentCreate,
-    BuildComponentResponse
+    OrderCreate,
+    OrderResponse,
+    OrderStatusUpdate,
 )
 
 
-# Визначаємо шлях до папки app
+# Шлях до папки app
 BASE_DIR = Path(__file__).resolve().parent
+
+
+# HTTP Basic авторизація
+security = HTTPBasic()
+
+
+def verify_admin(
+    credentials: HTTPBasicCredentials = Depends(security)
+):
+    admin_username = os.getenv("KOMPNEXT_ADMIN_USER")
+    admin_password = os.getenv("KOMPNEXT_ADMIN_PASSWORD")
+
+    if not admin_username or not admin_password:
+        raise HTTPException(
+            status_code=500,
+            detail="Admin credentials are not configured"
+        )
+
+    username_ok = secrets.compare_digest(
+        credentials.username,
+        admin_username
+    )
+
+    password_ok = secrets.compare_digest(
+        credentials.password,
+        admin_password
+    )
+
+    if not (username_ok and password_ok):
+        raise HTTPException(
+            status_code=401,
+            detail="Неправильний логін або пароль",
+            headers={"WWW-Authenticate": "Basic"}
+        )
+
+    return credentials.username
 
 
 # Створюємо FastAPI-додаток
@@ -49,7 +88,7 @@ app = FastAPI(
 )
 
 
-# Підключаємо папку зі статичними файлами
+# Статичні файли
 app.mount(
     "/static",
     StaticFiles(directory=BASE_DIR / "static"),
@@ -57,16 +96,16 @@ app.mount(
 )
 
 
-# Підключаємо HTML-шаблони
+# HTML-шаблони
 templates = Jinja2Templates(
     directory=BASE_DIR / "templates"
 )
 
 
-# Головна сторінка
+# ГОЛОВНА СТОРІНКА
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
-
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -76,25 +115,61 @@ def home(request: Request):
     )
 
 
-# Сторінка каталогу
+# КАТАЛОГ
+
 @app.get("/catalog", response_class=HTMLResponse)
-def catalog(request: Request):
+def catalog(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    query = (
+        select(Product)
+        .where(Product.is_active.is_(True))
+        .order_by(Product.id)
+    )
+
+    products = db.scalars(query).all()
 
     return templates.TemplateResponse(
         request=request,
-        name="placeholder.html",
+        name="catalog.html",
         context={
             "page_title": "Каталог",
-            "heading": "Каталог комплектуючих",
-            "description": "Тут незабаром з'являться наші товари."
+            "products": products
         }
     )
 
 
-# Сторінка Про нас
+# КОШИК
+
+@app.get("/cart", response_class=HTMLResponse)
+def cart(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="cart.html",
+        context={
+            "page_title": "Кошик"
+        }
+    )
+
+
+# ОФОРМЛЕННЯ ЗАМОВЛЕННЯ
+
+@app.get("/checkout", response_class=HTMLResponse)
+def checkout(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="checkout.html",
+        context={
+            "page_title": "Оформлення замовлення"
+        }
+    )
+
+
+# ПРО НАС
+
 @app.get("/about", response_class=HTMLResponse)
 def about(request: Request):
-
     return templates.TemplateResponse(
         request=request,
         name="placeholder.html",
@@ -105,32 +180,38 @@ def about(request: Request):
         }
     )
 
-# Перевірка працездатності API
+
+# ПЕРЕВІРКА API
+
 @app.get("/api/health")
 def health_check():
-
     return {
         "status": "ok",
         "message": "КомпNext працює!"
     }
 
+
 @app.get("/api/health/db")
 def database_health():
-
     try:
         with engine.connect() as connection:
             result = connection.execute(text("SELECT 1"))
             value = result.scalar_one()
+
         return {
             "status": "ok",
             "database": "connected",
             "text_query": value
         }
+
     except SQLAlchemyError as e:
         raise HTTPException(
             status_code=500,
-             detail=f"Database connection error: {str(e)}"
-    )
+            detail=f"Database connection error: {str(e)}"
+        )
+
+
+# КАТЕГОРІЇ
 
 @app.post(
     "/api/categories",
@@ -141,22 +222,16 @@ def create_category(
     category_data: CategoryCreate,
     db: Session = Depends(get_db)
 ):
-
-    # Створюємо об'єкт категорії
     new_category = Category(
         name=category_data.name,
         slug=category_data.slug,
         description=category_data.description
     )
 
-    # Додаємо категорію до сесії
     db.add(new_category)
 
     try:
-        # Зберігаємо зміни в PostgreSQL
         db.commit()
-
-        # Отримуємо ID створеної категорії
         db.refresh(new_category)
 
     except IntegrityError:
@@ -169,23 +244,31 @@ def create_category(
 
     return new_category
 
+
 @app.get(
     "/api/categories",
-    response_model=list[CategoryResponse],
+    response_model=list[CategoryResponse]
 )
-def get_categories(db: Session = Depends(get_db)):
-
+def get_categories(
+    db: Session = Depends(get_db)
+):
     query = select(Category).order_by(Category.id)
     categories = db.scalars(query).all()
+
     return categories
 
-@app.post("/api/products", response_model=ProductResponse, status_code=201)
+
+# ТОВАРИ
+
+@app.post(
+    "/api/products",
+    response_model=ProductResponse,
+    status_code=status.HTTP_201_CREATED
+)
 def create_product(
     product_data: ProductCreate,
     db: Session = Depends(get_db)
 ):
-
-    # Перевіряємо, чи існує така категорія
     category = db.get(Category, product_data.category_id)
 
     if category is None:
@@ -194,19 +277,14 @@ def create_product(
             detail="Категорію не знайдено"
         )
 
-    # Створюємо новий товар
     new_product = Product(
         **product_data.model_dump()
     )
 
-    # Додаємо товар до сесії
     db.add(new_product)
 
     try:
-        # Зберігаємо товар у PostgreSQL
         db.commit()
-
-        # Отримуємо ID та інші значення з бази
         db.refresh(new_product)
 
     except IntegrityError:
@@ -225,13 +303,16 @@ def create_product(
     response_model=list[ProductResponse]
 )
 def get_products(
+    active_only: bool = True,
     db: Session = Depends(get_db)
 ):
+    query = select(Product)
 
-    # Формуємо SQL-запит
-    query = select(Product).order_by(Product.id)
+    if active_only:
+        query = query.where(Product.is_active.is_(True))
 
-    # Виконуємо запит
+    query = query.order_by(Product.id)
+
     products = db.scalars(query).all()
 
     return products
@@ -245,8 +326,6 @@ def get_product(
     product_id: int,
     db: Session = Depends(get_db)
 ):
-
-    # Шукаємо товар за його ID
     product = db.get(Product, product_id)
 
     if product is None:
@@ -267,8 +346,6 @@ def update_product(
     product_data: ProductUpdate,
     db: Session = Depends(get_db)
 ):
-
-    # Знаходимо товар
     product = db.get(Product, product_id)
 
     if product is None:
@@ -277,7 +354,6 @@ def update_product(
             detail="Товар не знайдено"
         )
 
-    # Отримуємо тільки передані користувачем поля
     update_data = product_data.model_dump(
         exclude_unset=True
     )
@@ -288,7 +364,6 @@ def update_product(
             detail="Не передано жодного поля для оновлення"
         )
 
-    # Перевіряємо, що обов'язкові поля не стали None
     required_fields = {
         "category_id",
         "name",
@@ -305,9 +380,7 @@ def update_product(
                 detail=f"Поле {field} не може бути порожнім"
             )
 
-    # Перевіряємо нову категорію, якщо її змінюють
     if "category_id" in update_data:
-
         category = db.get(
             Category,
             update_data["category_id"]
@@ -319,7 +392,6 @@ def update_product(
                 detail="Нову категорію не знайдено"
             )
 
-    # Змінюємо передані поля
     for field, value in update_data.items():
         setattr(product, field, value)
 
@@ -346,7 +418,6 @@ def deactivate_product(
     product_id: int,
     db: Session = Depends(get_db)
 ):
-
     product = db.get(Product, product_id)
 
     if product is None:
@@ -355,13 +426,15 @@ def deactivate_product(
             detail="Товар не знайдено"
         )
 
-    # Деактивуємо товар
     product.is_active = False
 
     db.commit()
     db.refresh(product)
 
     return product
+
+
+# ЗБІРКИ ПК
 
 @app.post(
     "/api/builds",
@@ -372,20 +445,14 @@ def create_build(
     build_data: BuildCreate,
     db: Session = Depends(get_db)
 ):
-
-    # Створюємо нову збірку
     new_build = Build(
         **build_data.model_dump()
     )
 
-    # Додаємо до сесії
     db.add(new_build)
 
     try:
-        # Зберігаємо в PostgreSQL
         db.commit()
-
-        # Оновлюємо об'єкт
         db.refresh(new_build)
 
     except IntegrityError:
@@ -398,6 +465,7 @@ def create_build(
 
     return new_build
 
+
 @app.get(
     "/api/builds",
     response_model=list[BuildResponse]
@@ -405,22 +473,21 @@ def create_build(
 def get_builds(
     db: Session = Depends(get_db)
 ):
-
     query = select(Build).order_by(Build.id)
 
     builds = db.scalars(query).all()
 
     return builds
 
+
 @app.get(
     "/api/builds/{build_id}",
-    response_model=BuildResponse
+    response_model=BuildDetailResponse
 )
 def get_build(
     build_id: int,
     db: Session = Depends(get_db)
 ):
-
     build = db.get(Build, build_id)
 
     if build is None:
@@ -429,7 +496,24 @@ def get_build(
             detail="Збірку не знайдено"
         )
 
-    return build
+    total_price = sum(
+        (
+            component.product.price * component.quantity
+            for component in build.components
+            if component.is_default
+        ),
+        Decimal("0.00")
+    )
+
+    return {
+        "id": build.id,
+        "name": build.name,
+        "slug": build.slug,
+        "description": build.description,
+        "is_active": build.is_active,
+        "created_at": build.created_at,
+        "total_price": total_price,
+    }
 
 
 @app.post(
@@ -442,8 +526,6 @@ def add_build_component(
     component_data: BuildComponentCreate,
     db: Session = Depends(get_db)
 ):
-
-    # Перевіряємо, чи існує збірка
     build = db.get(Build, build_id)
 
     if build is None:
@@ -452,7 +534,6 @@ def add_build_component(
             detail="Збірку не знайдено"
         )
 
-    # Перевіряємо, чи існує товар
     product = db.get(Product, component_data.product_id)
 
     if product is None:
@@ -467,7 +548,6 @@ def add_build_component(
             detail="Цей товар неактивний"
         )
 
-    # Шукаємо стандартну комплектуючу такого типу
     existing_default = db.scalar(
         select(BuildComponent).where(
             BuildComponent.build_id == build_id,
@@ -476,7 +556,6 @@ def add_build_component(
         )
     )
 
-    # Перевіряємо, чи можна додати комплектуючу
     if component_data.is_default and existing_default is not None:
         raise HTTPException(
             status_code=409,
@@ -489,7 +568,6 @@ def add_build_component(
             detail="Спочатку потрібно додати стандартну комплектуючу"
         )
 
-    # Створюємо запис
     new_component = BuildComponent(
         build_id=build_id,
         **component_data.model_dump()
@@ -498,12 +576,10 @@ def add_build_component(
     db.add(new_component)
 
     try:
-
         db.commit()
         db.refresh(new_component)
 
     except IntegrityError:
-
         db.rollback()
 
         raise HTTPException(
@@ -522,8 +598,6 @@ def get_build_components(
     build_id: int,
     db: Session = Depends(get_db)
 ):
-
-    # Перевіряємо наявність збірки
     build = db.get(Build, build_id)
 
     if build is None:
@@ -532,7 +606,6 @@ def get_build_components(
             detail="Збірку не знайдено"
         )
 
-    # Отримуємо всі комплектуючі цієї збірки
     query = (
         select(BuildComponent)
         .where(BuildComponent.build_id == build_id)
@@ -543,3 +616,130 @@ def get_build_components(
 
     return components
 
+
+# ЗАМОВЛЕННЯ
+
+@app.post(
+    "/api/orders",
+    response_model=OrderResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def create_order(
+    order_data: OrderCreate,
+    db: Session = Depends(get_db)
+):
+    order = Order(
+        customer_name=order_data.customer_name,
+        phone=order_data.phone,
+        email=order_data.email,
+        city=order_data.city,
+        total_price=Decimal("0.00")
+    )
+
+    for item in order_data.items:
+        product = db.get(Product, item.product_id)
+
+        if product is None or not product.is_active:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Товар ID {item.product_id} не знайдено"
+            )
+
+        order.total_price += product.price * item.quantity
+
+        order.items.append(
+            OrderItem(
+                product_id=product.id,
+                product_name=product.name,
+                price=product.price,
+                quantity=item.quantity
+            )
+        )
+
+    db.add(order)
+
+    try:
+        db.commit()
+        db.refresh(order)
+
+    except SQLAlchemyError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Помилка збереження замовлення"
+        )
+
+    return order
+
+
+# АДМІНКА: ПЕРЕГЛЯД УСІХ ЗАМОВЛЕНЬ
+
+@app.get(
+    "/api/orders",
+    response_model=list[OrderResponse]
+)
+def get_orders(
+    db: Session = Depends(get_db),
+    _: str = Depends(verify_admin)
+):
+    query = (
+        select(Order)
+        .order_by(Order.created_at.desc())
+    )
+
+    return db.scalars(query).all()
+
+
+# АДМІНКА: HTML-СТОРІНКА ЗАМОВЛЕНЬ
+
+@app.get(
+    "/orders",
+    response_class=HTMLResponse
+)
+def orders_page(
+    request: Request,
+    _: str = Depends(verify_admin)
+):
+    return templates.TemplateResponse(
+        request=request,
+        name="orders.html",
+        context={}
+    )
+
+
+# АДМІНКА: ЗМІНА СТАТУСУ ЗАМОВЛЕННЯ
+
+@app.patch(
+    "/api/orders/{order_id}",
+    response_model=OrderResponse
+)
+def update_order_status(
+    order_id: int,
+    status_data: OrderStatusUpdate,
+    db: Session = Depends(get_db),
+    _: str = Depends(verify_admin)
+):
+    order = db.get(Order, order_id)
+
+    if order is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Замовлення не знайдено"
+        )
+
+    order.status = status_data.status
+
+    try:
+        db.commit()
+        db.refresh(order)
+
+    except SQLAlchemyError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Помилка оновлення замовлення"
+        )
+
+    return order

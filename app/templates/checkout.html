@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="catalog-page">
+    <h1>Оформлення замовлення</h1>
+
+    <form id="checkout-form">
+        <input type="text" name="name" placeholder="Ваше ім'я" required>
+        <input type="tel" name="phone" placeholder="Номер телефону" required>
+        <input type="email" name="email" placeholder="Email" required>
+        <input type="text" name="city" placeholder="Місто доставки" required>
+
+        <button type="submit" class="button">
+            Підтвердити замовлення
+        </button>
+    </form>
+</section>
+
+<script>
+document.getElementById("checkout-form").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+
+    if (cart.length === 0) {
+        alert("Ваш кошик порожній!");
+        return;
+    }
+
+    const formData = new FormData(this);
+
+    const order = {
+        customer_name: formData.get("name"),
+        phone: formData.get("phone"),
+        email: formData.get("email"),
+        city: formData.get("city"),
+        items: cart.map(item => ({
+            product_id: item.id,
+            quantity: item.quantity
+        }))
+    };
+
+    try {
+        const response = await fetch("/api/orders", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(order)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.detail || "Помилка оформлення замовлення");
+            return;
+        }
+
+        localStorage.removeItem("cart");
+
+        alert("Замовлення №" + result.id + " успішно оформлено!");
+
+        window.location.href = "/";
+
+    } catch (error) {
+        alert("Не вдалося зв'язатися із сервером");
+        console.error(error);
+    }
+});
+</script>
+{% endblock %}
