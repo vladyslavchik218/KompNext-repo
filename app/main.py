@@ -1,4 +1,6 @@
 
+import json
+import urllib.request
 import os
 import secrets
 from decimal import Decimal
@@ -40,11 +42,11 @@ from app.schemas import (
 )
 
 
-# Шлях до папки app
 BASE_DIR = Path(__file__).resolve().parent
 
 
-# HTTP Basic авторизація
+# HTTP BASIC АВТОРИЗАЦІЯ
+
 security = HTTPBasic()
 
 
@@ -80,7 +82,8 @@ def verify_admin(
     return credentials.username
 
 
-# Створюємо FastAPI-додаток
+# FASTAPI
+
 app = FastAPI(
     title="КомпNext",
     description="Інтернет-магазин комп'ютерних комплектуючих",
@@ -88,7 +91,6 @@ app = FastAPI(
 )
 
 
-# Статичні файли
 app.mount(
     "/static",
     StaticFiles(directory=BASE_DIR / "static"),
@@ -96,10 +98,74 @@ app.mount(
 )
 
 
-# HTML-шаблони
 templates = Jinja2Templates(
     directory=BASE_DIR / "templates"
 )
+
+
+# TELEGRAM CRM
+
+def send_telegram_notification(order: Order):
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN")
+    chat_id = os.getenv("TELEGRAM_CHAT_ID")
+
+    if not bot_token or not chat_id:
+        print("Telegram не налаштований. Сповіщення пропущено.")
+        return
+
+    items_text = ""
+
+    for item in order.items:
+        item_total = item.price * item.quantity
+
+        items_text += (
+            f"\n• {item.product_name}"
+            f"\n  {item.quantity} шт. × {item.price} грн"
+            f" = {item_total} грн\n"
+        )
+
+    message = (
+        f"🛒 НОВЕ ЗАМОВЛЕННЯ KOMP NEXT\n\n"
+        f"🆔 Замовлення: #{order.id}\n"
+        f"👤 Клієнт: {order.customer_name}\n"
+        f"📞 Телефон: {order.phone}\n"
+        f"📧 Email: {order.email}\n"
+        f"📍 Місто: {order.city}\n\n"
+        f"📦 Товари:\n{items_text}\n"
+        f"💰 Разом: {order.total_price} грн\n"
+        f"📌 Статус: {order.status}"
+    )
+
+    payload = {
+        "chat_id": chat_id,
+        "text": message
+    }
+
+    telegram_request = urllib.request.Request(
+        url=f"https://api.telegram.org/bot{bot_token}/sendMessage",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(
+            telegram_request,
+            timeout=5
+        ) as response:
+            result = json.loads(
+                response.read().decode("utf-8")
+            )
+
+            if result.get("ok"):
+                print(
+                    f"Telegram: сповіщення про замовлення #{order.id} надіслано"
+                )
+            else:
+                print("Telegram не підтвердив відправлення")
+
+    except Exception as error:
+        print(f"Помилка Telegram: {error}")
 
 
 # ГОЛОВНА СТОРІНКА
@@ -669,6 +735,9 @@ def create_order(
             status_code=500,
             detail="Помилка збереження замовлення"
         )
+
+    # Надсилаємо повідомлення в Telegram після збереження замовлення
+    send_telegram_notification(order)
 
     return order
 
